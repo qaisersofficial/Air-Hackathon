@@ -129,7 +129,8 @@ class Engine:
         nums = lambda t: set(re.findall(r"\d[\d,]*", t))
         rivals = [self.df.iloc[i] for i, sc in hits[1:] if sc > 0.75 * hits[0][1]
                   and nums(self.df.iloc[i]["text"]) != nums(top["text"])
-                  and re.search(r"fee|fis|fees|kitne|cost|age|umar|rupay|950", q, re.I)]
+                  and re.search(r"\b(fee|fis|fees|cost|age|umar|rupay|950)\b", q, re.I)
+                  and len(set(normalise(top["title"]).split()) & set(normalise(self.df.iloc[i]["title"]).split())) >= 2]
         if rivals:
             cands = [top] + rivals
             best = sorted(cands, key=lambda r: (r["official"], r["date"]), reverse=True)[0]

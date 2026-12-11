@@ -2,7 +2,9 @@
 
 A retrieval-only chatbot that answers questions about getting a Punjab driving licence in **English, Urdu and Roman Urdu**. Every answer is a passage from `license_kb.csv` and shows its source. No LLM writes any answer.
 
-**Live app:** _add your Streamlit link here_
+**Live app:** https://air-hackathon-znzxt4v7azmir3jpyqyc5o.streamlit.app/
+
+**GitHub:** https://github.com/qaisersofficial/Air-Hackathon
 
 ## Project structure
 
@@ -26,7 +28,7 @@ sahulat/
 - `Engine.answer()` runs the input checks, the confidence threshold, the injection, privacy and region guards, and conflict detection.
 
 **app.py**
-- Chat with session history and unlimited new chats.
+- Chat with session history, unlimited new chats, chat search and delete.
 - A dark/light theme.
 - The Insights page: an accuracy chart and a latency meter.
 - A password-protected Admin page for editing the knowledge base.
@@ -44,6 +46,9 @@ sahulat/
 
 **Insights: Reply latency.** The last and average reply time, the question count, and a trend chart for monitoring usage.
 ![Latency](sahulat/images/Latency-check.png)
+
+**Search and delete chats:** the sidebar search box filters chats by title and message text, and the bin icon next to each chat deletes it.
+![Search and delete](sahulat/images/del-search-buttons.png)
 
 **Secure Admin.** The password is kept in Streamlit secrets, never in code or on GitHub. Only an admin can add or edit KB rows.
 ![Admin](sahulat/images/Secure-password-admin.png)
@@ -63,6 +68,8 @@ sahulat/
 
 - Tracks history: every conversation is saved in the sidebar for the session.
 - Unlimited chats: **New chat** starts a fresh conversation, and you can switch back to any earlier one.
+- Search chats: the search box in the sidebar filters chats by title and message text.
+- Delete chats: the bin icon next to each chat removes it. Deleting the last chat starts a fresh one.
 - Conflict handling: when sources disagree, the app shows both, prefers the newest official source (gov.pk) and warns the user.
 
 ## Run locally

@@ -46,7 +46,7 @@ def normalise(q: str) -> str:
     return " ".join(w for w in words if w not in STOP)
 
 
-def load_kb(data_dir="data"):
+def load_kb(data_dir=os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")):
     # picks the newest license_kb*.csv so license_kb_v2.csv works with no code change
     files = sorted(glob.glob(os.path.join(data_dir, "license_kb*.csv")))
     df = pd.read_csv(files[-1]).fillna("")

@@ -121,8 +121,8 @@ class Engine:
         # conflict: another strong hit with different rupee/number values
         nums = lambda t: set(re.findall(r"\d[\d,]*", t))
         rivals = [self.df.iloc[i] for i, sc in hits[1:] if sc > 0.75 * hits[0][1]
-                  and nums(self.df.iloc[i]["text"]) != nums(top["text"]) and
-                  self.df.iloc[i]["title"].split()[0] != ""]
+                  and nums(self.df.iloc[i]["text"]) != nums(top["text"])
+                  and re.search(r"fee|fis|fees|kitne|cost|age|umar|rupay|950", q, re.I)]
         if rivals:
             cands = [top] + rivals
             best = sorted(cands, key=lambda r: (r["official"], r["date"]), reverse=True)[0]

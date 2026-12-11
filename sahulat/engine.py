@@ -95,6 +95,13 @@ class Engine:
         s[self.df["unsafe"].values] = -1           # never serve scam / injected docs
         s[self.df["offtopic"].values] *= 0.6       # down-rank other regions / old news
         s[self.df["official"].values] *= 1.05      # slight boost to official
+        # intent: don't answer with duplicate/renewal/international rows unless asked
+        titles = self.df["title"].str.lower()
+        for word, keys in {"duplicate": ("duplicate", "gum", "lost", "ڈپلیکیٹ"),
+                           "renewal": ("renew", "tajdeed", "expired", "تجدید"),
+                           "international": ("international", "abroad", "idp", "bahar")}.items():
+            if not any(k in q.lower() for k in keys):
+                s[titles.str.contains(word).values] *= 0.7
         return s
 
     def search(self, q, k=5, method="hybrid"):

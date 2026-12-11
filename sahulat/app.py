@@ -22,35 +22,47 @@ def new_chat():
 if ss.current is None:
     new_chat()
 
-# ---------- theme (neutral + green, no blue) ----------
+# ---------- theme ----------
 dark = ss.dark
 if dark:
-    bg, panel, text, muted, accent, border = "#121212", "#1e1e1e", "#f5f5f5", "#b3b3b3", "#22c55e", "#333333"
+    bg, panel, border, prim, ptext, link, text, muted = ("#0B0F19", "#151C2C", "#263147", "#6366F1",
+                                                         "#F8FAFC", "#38BDF8", "#F1F5F9", "#94A3B8")
+    warnbg = "#2A2414"
 else:
-    bg, panel, text, muted, accent, border = "#fafaf9", "#ffffff", "#1c1917", "#57534e", "#15803d", "#e7e5e4"
+    bg, panel, border, prim, ptext, link, text, muted = ("#F8FAFC", "#FFFFFF", "#E2E8F0", "#4F46E5",
+                                                         "#FFFFFF", "#0284C7", "#0F172A", "#64748B")
+    warnbg = "#FEF9C3"
 st.markdown(f"""<style>
 .stApp, header[data-testid="stHeader"], [data-testid="stBottom"], [data-testid="stBottom"] > div,
 [data-testid="stBottomBlockContainer"] {{background:{bg} !important;}}
-section[data-testid="stSidebar"] {{background:{panel}; border-right:1px solid {border};}}
-.stApp, .stApp p, .stApp h1, .stApp h2, .stApp h3, .stApp label, .stApp span, .stApp li,
+section[data-testid="stSidebar"] {{background:{panel} !important; border-right:1px solid {border};}}
+.stApp p, .stApp h1, .stApp h2, .stApp h3, .stApp label, .stApp span, .stApp li, .stApp summary,
 .stApp div[data-testid="stMarkdownContainer"] {{color:{text} !important;}}
-[data-testid="stChatMessage"] {{background:{panel}; border:1px solid {border}; border-radius:14px; padding:12px;}}
-.stButton button {{background:{panel} !important; color:{text} !important; border:1px solid {border} !important;
-  border-radius:10px;}}
-.stButton button:hover {{border-color:{accent} !important; color:{accent} !important;}}
+[data-testid="stChatMessage"] {{background:{panel}; border:1px solid {border}; border-radius:16px; padding:12px;}}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]),
+[data-testid="stChatMessage"]:has(.usr) {{background:{prim} !important; border-color:{prim};}}
+[data-testid="stChatMessage"]:has(.usr) * {{color:{ptext} !important;}}
+[data-testid="stChatMessageAvatarCustom"], [data-testid="stChatMessageAvatarUser"],
+[data-testid="stChatMessageAvatarAssistant"] {{background:{bg} !important; color:{prim} !important;}}
+.stButton button {{background:{panel} !important; color:{text} !important; border:1px solid {border} !important; border-radius:10px;}}
+.stButton button:hover {{border-color:{prim} !important; color:{prim} !important;}}
 .stButton button p {{color:inherit !important;}}
-[data-testid="stChatInput"], [data-testid="stChatInput"] textarea {{background:{panel} !important; color:{text} !important;}}
-[data-testid="stChatInput"] {{border:1px solid {border} !important;}}
-[data-testid="stAlert"] {{background:{panel} !important; border:1px solid {border}; border-left:4px solid {accent};}}
-[data-testid="stExpander"] {{background:{panel}; border:1px solid {border}; border-radius:10px;}}
-.src {{font-size:0.85rem; color:{muted} !important; border-left:3px solid {accent}; padding:6px 10px; margin:6px 0;}}
-.src a {{color:{accent} !important;}}
-.badge {{display:inline-block; background:{accent}; color:#fff !important; border-radius:6px; padding:0 6px;
+[data-testid="stChatInput"] {{background:{panel} !important; border:1px solid {border} !important;}}
+[data-testid="stChatInput"] textarea {{background:{panel} !important; color:{text} !important;}}
+[data-testid="stChatInput"] textarea::placeholder {{color:{muted} !important;}}
+[data-testid="stAlert"], [data-testid="stAlert"] > div {{background:{warnbg} !important; border-radius:10px;}}
+[data-testid="stAlert"] * {{color:{text} !important;}}
+[data-testid="stExpander"], [data-testid="stExpander"] details, [data-testid="stExpander"] summary
+ {{background:{panel} !important; border-color:{border} !important; border-radius:10px;}}
+.src {{font-size:0.86rem; color:{muted} !important; border-left:3px solid {link}; padding:6px 10px; margin:6px 0;}}
+.src * {{color:{muted} !important;}}
+.src a {{color:{link} !important;}}
+.badge {{display:inline-block; background:{link}; color:{bg} !important; border-radius:6px; padding:0 6px;
   font-size:0.75rem; margin-right:6px; font-weight:600;}}
 .hero {{text-align:center; padding:4px 0 12px 0;}}
-.hero svg {{width:56px; height:56px; stroke:{accent};}}
+.hero svg {{width:52px; height:52px; stroke:{prim};}}
 .hero h1 {{margin:4px 0 0 0;}}
-.hero small {{color:{muted} !important;}}
+.hero small, .muted {{color:{muted} !important;}}
 </style>""", unsafe_allow_html=True)
 
 LOGO = """<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -62,6 +74,24 @@ LOGO = """<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap
 def get_engine():
     df, path = load_kb()
     return Engine(df), path
+
+
+@st.cache_data
+def get_accuracy():
+    import pandas as pd, os
+    tq = pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "test_queries.csv")).fillna("")
+    tq = tq[tq.expected_ids != ""]
+    ids = eng.df["id"].tolist(); rows = []
+    methods = ["tfidf", "bm25"] + (["embed"] if eng.emb is not None else []) + ["hybrid"]
+    for m in methods:
+        r3 = r5 = mrr = 0
+        for _, r in tq.iterrows():
+            exp = set(r.expected_ids.split(";"))
+            got = [ids[i] for i, _ in eng.search(r.query, k=10, method=m)]
+            r3 += bool(exp & set(got[:3])); r5 += bool(exp & set(got[:5]))
+            mrr += next((1 / (k + 1) for k, g in enumerate(got) if g in exp), 0)
+        n = len(tq); rows.append({"method": m, "Recall@3": r3 / n, "Recall@5": r5 / n, "MRR": mrr / n})
+    return pd.DataFrame(rows)
 
 
 try:
@@ -116,6 +146,18 @@ with st.sidebar:
         if st.button(c["title"][:28], key=f"h_{cid}", icon=icon, use_container_width=True):
             ss.current = cid; st.rerun()
     st.caption(f"{len(eng.df)} passages loaded")
+    st.markdown("**Model accuracy** (test_queries.csv)")
+    acc = get_accuracy()
+    st.bar_chart(acc, x="method", y=["Recall@3", "Recall@5", "MRR"], height=200, stack=False)
+    st.markdown("**Reply latency**")
+    lat = ss.get("latency", [])
+    if lat:
+        c1, c2 = st.columns(2)
+        c1.metric("Last", f"{lat[-1]:.0f} ms"); c2.metric("Avg", f"{sum(lat)/len(lat):.0f} ms")
+        st.line_chart(lat, height=120)
+        st.caption(f"{len(lat)} questions this session")
+    else:
+        st.caption("Ask a question to see latency.")
 
 chat = ss.chats[ss.current]
 
@@ -129,7 +171,7 @@ if page == "Chat":
     for m in chat["msgs"]:
         with st.chat_message(m["role"], avatar=":material/person:" if m["role"] == "user" else ":material/support_agent:"):
             if m["role"] == "user":
-                st.markdown(esc(m["text"]))
+                st.markdown(f"<span class='usr'>{esc(m['text'])}</span>", unsafe_allow_html=True)
             else:
                 render(m)
 
@@ -146,7 +188,9 @@ if page == "Chat":
         else:
             ss.times.append(now)
             try:
+                t0 = time.perf_counter()
                 res = eng.answer(q)
+                ss.setdefault("latency", []).append((time.perf_counter() - t0) * 1000)
                 logging.info("q=%s type=%s", mask_pii(cq), res["type"])
                 reply = to_plain(res)
             except Exception:

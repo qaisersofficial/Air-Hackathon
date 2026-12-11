@@ -146,10 +146,23 @@ with st.sidebar:
     st.toggle(":material/dark_mode: Dark mode", key="dark")
     page = st.radio("Page", ["Chat", "Insights", "Admin"], horizontal=True)
     st.markdown("**History**")
+    search = st.text_input("Search chats", placeholder="Search chats...", label_visibility="collapsed",
+                           icon=":material/search:")
     for cid, c in reversed(list(ss.chats.items())):
+        hay = c["title"] + " " + " ".join(m["text"] for m in c["msgs"])
+        if search and search.lower() not in hay.lower():
+            continue
+        col1, col2 = st.columns([5, 1], vertical_alignment="center")
         icon = ":material/chat_bubble:" if cid == ss.current else ":material/chat_bubble_outline:"
-        if st.button(c["title"][:28], key=f"h_{cid}", icon=icon, use_container_width=True):
+        if col1.button(c["title"][:24], key=f"h_{cid}", icon=icon, use_container_width=True):
             ss.current = cid; st.rerun()
+        if col2.button("", key=f"d_{cid}", icon=":material/delete:", help="Delete chat"):
+            del ss.chats[cid]
+            if ss.current == cid:
+                ss.current = next(reversed(list(ss.chats)), None)
+                if ss.current is None:
+                    new_chat()
+            st.rerun()
     st.caption(f"{len(eng.df)} passages loaded")
 
 

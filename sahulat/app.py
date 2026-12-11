@@ -47,7 +47,12 @@ section[data-testid="stSidebar"] {{background:{panel} !important; border-right:1
 .stButton button {{background:{panel} !important; color:{text} !important; border:1px solid {border} !important; border-radius:10px;}}
 .stButton button:hover {{border-color:{prim} !important; color:{prim} !important;}}
 .stButton button p {{color:inherit !important;}}
-[data-testid="stChatInput"] {{background:{panel} !important; border:1px solid {border} !important;}}
+[data-testid="stChatInput"], [data-testid="stChatInput"] > div, [data-testid="stChatInput"] div,
+[data-testid="stChatInputTextArea"] {{background:{panel} !important; border-color:{border} !important;}}
+[data-testid="stChatInput"] {{border:1px solid {border} !important; border-radius:14px !important;}}
+[data-testid="stChatInput"]:focus-within {{border-color:{prim} !important;}}
+[data-testid="stChatInputSubmitButton"] {{background:{prim} !important; color:{ptext} !important;}}
+[data-testid="stMetric"] {{background:{panel}; border:1px solid {border}; border-radius:10px; padding:8px;}}
 [data-testid="stChatInput"] textarea {{background:{panel} !important; color:{text} !important;}}
 [data-testid="stChatInput"] textarea::placeholder {{color:{muted} !important;}}
 [data-testid="stAlert"], [data-testid="stAlert"] > div {{background:{warnbg} !important; border-radius:10px;}}
@@ -139,25 +144,14 @@ with st.sidebar:
     if st.button("New chat", icon=":material/add:", use_container_width=True):
         new_chat(); st.rerun()
     st.toggle(":material/dark_mode: Dark mode", key="dark")
-    page = st.radio("Page", ["Chat", "Admin"], horizontal=True)
+    page = st.radio("Page", ["Chat", "Insights", "Admin"], horizontal=True)
     st.markdown("**History**")
     for cid, c in reversed(list(ss.chats.items())):
         icon = ":material/chat_bubble:" if cid == ss.current else ":material/chat_bubble_outline:"
         if st.button(c["title"][:28], key=f"h_{cid}", icon=icon, use_container_width=True):
             ss.current = cid; st.rerun()
     st.caption(f"{len(eng.df)} passages loaded")
-    st.markdown("**Model accuracy** (test_queries.csv)")
-    acc = get_accuracy()
-    st.bar_chart(acc, x="method", y=["Recall@3", "Recall@5", "MRR"], height=200, stack=False)
-    st.markdown("**Reply latency**")
-    lat = ss.get("latency", [])
-    if lat:
-        c1, c2 = st.columns(2)
-        c1.metric("Last", f"{lat[-1]:.0f} ms"); c2.metric("Avg", f"{sum(lat)/len(lat):.0f} ms")
-        st.line_chart(lat, height=120)
-        st.caption(f"{len(lat)} questions this session")
-    else:
-        st.caption("Ask a question to see latency.")
+
 
 chat = ss.chats[ss.current]
 
@@ -197,6 +191,36 @@ if page == "Chat":
                 reply = {"role": "assistant", "text": "Something went wrong. Please try again."}
         chat["msgs"].append(reply)
         st.rerun()
+elif page == "Insights":
+    import altair as alt
+    st.title(":material/insights: Insights")
+    tab1, tab2 = st.tabs([":material/bar_chart: Model accuracy", ":material/speed: Reply latency"])
+    with tab1:
+        acc = get_accuracy().melt("method", var_name="metric", value_name="score")
+        ch = alt.Chart(acc).mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+            x=alt.X("method:N", title=None), xOffset="metric:N",
+            y=alt.Y("score:Q", scale=alt.Scale(domain=[0, 1])),
+            color=alt.Color("metric:N", scale=alt.Scale(range=[prim, link, muted])),
+            tooltip=["method", "metric", alt.Tooltip("score:Q", format=".2f")]).properties(height=320)
+        ch = ch.configure(background=bg).configure_view(stroke=None).configure_axis(
+            labelColor=text, titleColor=text, gridColor=border, domainColor=border).configure_legend(
+            labelColor=text, titleColor=text)
+        st.altair_chart(ch, use_container_width=True)
+        st.dataframe(get_accuracy().round(2), hide_index=True, use_container_width=True)
+        st.caption("Evaluated on test_queries.csv (answerable rows). Hybrid = TF-IDF + BM25 + embeddings.")
+    with tab2:
+        lat = ss.get("latency", [])
+        if lat:
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Last reply", f"{lat[-1]:.0f} ms"); c2.metric("Average", f"{sum(lat)/len(lat):.0f} ms")
+            c3.metric("Questions", len(lat))
+            import pandas as pd
+            ld = pd.DataFrame({"question": range(1, len(lat) + 1), "ms": lat})
+            lc = alt.Chart(ld).mark_line(point=True, color=prim).encode(x="question:Q", y="ms:Q").properties(height=280)
+            st.altair_chart(lc.configure(background=bg).configure_view(stroke=None).configure_axis(
+                labelColor=text, titleColor=text, gridColor=border, domainColor=border), use_container_width=True)
+        else:
+            st.info("Ask a question in Chat to see latency.")
 else:
     st.title(":material/lock: Admin")
     pw = st.text_input("Password", type="password")
